@@ -12,7 +12,7 @@ Release:        1%{?dist}
 Summary:        Browser profiles with separate network routes
 Summary(id):    Profil peramban terpisah dengan jalur internet sendiri
 
-License:        LicenseRef-Sekat-Proprietary AND MPL-2.0
+License:        MIT AND MPL-2.0
 Source0:        sekat-%{version}.tar.gz
 Source1:        Xray-linux-64-%{xray_version}.zip
 ExclusiveArch:  x86_64
@@ -68,5 +68,8 @@ cmp bin/xray %{buildroot}%{_prefix}/lib/sekat/bin/xray
 %{_datadir}/icons/hicolor/scalable/apps/local.sekat.Sekat.svg
 
 %changelog
+* Mon Dec 28 2026 Rifkyrahmat2006 - 0.1.1-1
+- Lisensi menjadi MIT
+
 * Mon Dec 28 2026 Rifkyrahmat2006 - 0.1.0-1
 - Rilis pertama

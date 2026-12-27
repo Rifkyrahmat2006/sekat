@@ -1,6 +1,6 @@
 # Scope: Sekat untuk Windows
 
-Versi 1 — 2026-12-28 — Status: **Draf, menunggu persetujuan**
+Versi 1 — 2026-12-28 — Status: **Disetujui 2026-12-28**
 
 **Masalah:** Sekat 0.1.0 hanya tersedia untuk Fedora, sehingga pengguna Windows tidak bisa memakainya. Tampilan, brankas sandi, dan pengelolaan prosesnya memakai komponen Linux (sumber: kode di `sekat/`).
 

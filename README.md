@@ -6,9 +6,10 @@
 
 **Profil peramban terpisah, masing-masing dengan jalur internet sendiri.**
 
-![Versi](https://img.shields.io/badge/versi-0.1.0-1c3d5a)
+![Versi](https://img.shields.io/badge/versi-0.1.1-1c3d5a)
 ![Fedora](https://img.shields.io/badge/Fedora-45-51a2da?logo=fedora&logoColor=white)
 ![Arsitektur](https://img.shields.io/badge/arsitektur-x86__64-555)
+![Lisensi](https://img.shields.io/badge/lisensi-MIT-2ea44f)
 ![GTK](https://img.shields.io/badge/GTK-4-7bdcb5)
 
 </div>
@@ -31,10 +32,10 @@ Sekat membuka Chrome, Brave, atau Chromium dalam profil yang saling terpisah. Ti
 
 ### Fedora 45 (RPM)
 
-Unduh `sekat-0.1.0-1.fc45.x86_64.rpm` dari halaman [Releases](../../releases), lalu:
+Unduh `sekat-0.1.1-1.fc45.x86_64.rpm` dari halaman [Releases](../../releases), lalu:
 
 ```bash
-sudo dnf install ./sekat-0.1.0-1.fc45.x86_64.rpm
+sudo dnf install ./sekat-0.1.1-1.fc45.x86_64.rpm
 ```
 
 Paket ini belum ditandatangani. Cocokkan sidik jarinya dengan `SHA256SUMS` di halaman yang sama:
@@ -117,8 +118,8 @@ RPM selalu dibangun dari commit terakhir di kontainer Fedora yang bersih. Nomor 
 
 ## Rencana
 
-Versi Windows masih berupa [rencana](docs/RENCANA-WINDOWS.md). Riwayat rilis ada di [CHANGELOG.md](CHANGELOG.md).
+Versi Windows sedang dikerjakan, lihat [rencananya](docs/RENCANA-WINDOWS.md). Riwayat rilis ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Lisensi
 
-Hak cipta dilindungi, lihat [LICENSE](LICENSE). Paket menyertakan [Xray-core](https://github.com/XTLS/Xray-core) tanpa perubahan di bawah [MPL 2.0](licenses/Xray-MPL-2.0.txt).
+Sekat memakai lisensi [MIT](LICENSE). Paket menyertakan [Xray-core](https://github.com/XTLS/Xray-core) tanpa perubahan di bawah [MPL 2.0](licenses/Xray-MPL-2.0.txt).

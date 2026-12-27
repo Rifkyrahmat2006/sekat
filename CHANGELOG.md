@@ -2,6 +2,11 @@
 
 Penomoran mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.1.1] - 2026-12-28
+
+### Diubah
+- Sekat sekarang memakai lisensi MIT.
+
 ## [0.1.0] - 2026-12-28
 
 Rilis pertama.
