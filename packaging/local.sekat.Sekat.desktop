@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sekat
+Comment=Browser profiles with separate network routes
+Comment[id]=Profil peramban terpisah, masing-masing dengan jalur internet sendiri
+Exec=sekat
+Icon=local.sekat.Sekat
+Terminal=false
+Categories=Network;
+Keywords=browser;profile;proxy;vless;ssh;peramban;profil;

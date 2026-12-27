@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -I
+# Dipanggil oleh ssh untuk mengambil sandi dari brankas GNOME.
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from sekat import secrets  # noqa: E402
+
+print(secrets.get(os.environ["SEKAT_ASKPASS_ID"]))
