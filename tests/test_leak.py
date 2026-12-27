@@ -12,7 +12,8 @@ from pathlib import Path
 
 TMP = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ |= {"XDG_CONFIG_HOME": TMP.name + "/c", "XDG_DATA_HOME": TMP.name + "/d",
-               "XDG_RUNTIME_DIR": TMP.name + "/r", "XDG_SESSION_TYPE": "x11"}
+               "XDG_RUNTIME_DIR": TMP.name + "/r",
+               "APPDATA": TMP.name + "/c", "LOCALAPPDATA": TMP.name + "/d", "XDG_SESSION_TYPE": "x11"}
 os.environ.pop("WAYLAND_DISPLAY", None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sekat import core  # noqa: E402
@@ -111,7 +112,7 @@ try:
     report("WebRTC tidak bocor", packets() == 0)
     if os.environ.get("SHOT"):
         subprocess.run(["import", "-window", "root", os.environ["SHOT"]])
-    report("folder terkunci terdeteksi", core.browser_pid(s.profile) == s.browser.pid)
+    report("folder terkunci terdeteksi", core.profile_in_use(s.profile.dir))
     s.tunnel.proc.kill(); s.tunnel.proc.wait(); time.sleep(1); hits.clear(); time.sleep(3)
     report("jalur putus: tidak ada permintaan keluar", not hits and packets() == 0)
     s.tick()

@@ -255,7 +255,7 @@ class Window(Adw.ApplicationWindow):
             if response != "yes" or profile.id in self.sessions:
                 return
             try:
-                if core.browser_pid(profile):
+                if core.profile_in_use(profile.dir):
                     raise SekatError("Peramban profil ini masih terbuka. Tutup jendelanya dulu.")
                 if profile.dir.exists():
                     Gio.File.new_for_path(str(profile.dir)).trash(None)

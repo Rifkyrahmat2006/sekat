@@ -1,5 +1,6 @@
 """Uji nyata di dalam laptop: server SSH, VLESS, dan proxy sementara dibuat sendiri."""
 import getpass
+import importlib.util
 import http.server
 import json
 import os
@@ -11,11 +12,14 @@ import time
 import unittest
 from pathlib import Path
 
-TMP = tempfile.TemporaryDirectory()
+WINDOWS = sys.platform == "win32"
+TMP = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ |= {"XDG_CONFIG_HOME": TMP.name + "/c", "XDG_DATA_HOME": TMP.name + "/d",
-               "XDG_RUNTIME_DIR": TMP.name + "/r"}
+               "XDG_RUNTIME_DIR": TMP.name + "/r",
+               "APPDATA": TMP.name + "/c", "LOCALAPPDATA": TMP.name + "/d"}
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sekat import core  # noqa: E402
+from sekat import platform as system  # noqa: E402
 from sekat.core import Profile, SekatError, Tunnel  # noqa: E402
 
 UID = "11111111-2222-4333-8444-555555555555"
@@ -71,7 +75,18 @@ class Parsing(unittest.TestCase):
         store = core.Store()
         store.put(p)
         self.assertEqual(core.Store().profiles, [p])
-        self.assertEqual(store.path.stat().st_mode & 0o777, 0o600)
+        if not WINDOWS:
+            self.assertEqual(store.path.stat().st_mode & 0o777, 0o600)
+
+    @unittest.skipUnless(WINDOWS, "khusus Windows")
+    def test_windows_secret(self):
+        from sekat import secrets
+        long_link = "vless://" + "x" * 5000 + "é"
+        secrets.put("a" * 12, "n", long_link)
+        self.assertEqual(secrets.get("a" * 12), long_link)
+        self.assertNotIn(b"xxxxxxxx", (system.SECRETS / ("a" * 12)).read_bytes())
+        secrets.put("a" * 12, "n", "")
+        self.assertEqual(secrets.get("a" * 12), "")
 
 
 class Tunnels(unittest.TestCase):
@@ -81,7 +96,7 @@ class Tunnels(unittest.TestCase):
         threading.Thread(target=web.serve_forever, daemon=True).start()
         cls.addClassCleanup(web.shutdown)
         core.CHECK_URL = f"http://127.0.0.1:{web.server_port}/"
-        cls.ports = {k: core.free_port() for k in ("vless", "socks", "http", "ssh")}
+        cls.ports = {k: core.free_port() for k in ("vless", "socks", "http", "ssh", "pyssh")}
         account = [{"user": "u", "pass": "p"}]
         config = {"log": {"loglevel": "warning"}, "outbounds": [{
             "protocol": "freedom", "settings": {"finalRules": [{"action": "allow"}]}}], "inbounds": [
@@ -102,9 +117,12 @@ class Tunnels(unittest.TestCase):
             f"Port {cls.ports['ssh']}\nListenAddress 127.0.0.1\nHostKey {d}/host\n"
             f"AuthorizedKeysFile {d}/auth\nStrictModes no\nUsePAM no\nPidFile none\n"
             "PasswordAuthentication no\nKbdInteractiveAuthentication no\n")
-        cls.sshd = ["/usr/bin/sshd", "-D", "-e", "-f", str(d / "sshd")]
-        cls.run_server(cls.sshd)
-        time.sleep(1.5)
+        if not WINDOWS:
+            cls.run_server(["/usr/bin/sshd", "-D", "-e", "-f", str(d / "sshd")])
+        if importlib.util.find_spec("asyncssh"):
+            cls.run_server([sys.executable, str(Path(__file__).with_name("ssh_server.py")),
+                            str(cls.ports["pyssh"]), str(d / "host"), str(d / "auth"), "s4ndi b"])
+        time.sleep(2.5)
 
     @classmethod
     def run_server(cls, cmd):
@@ -116,7 +134,7 @@ class Tunnels(unittest.TestCase):
         t = Tunnel(profile, secret)
         # Jangan sentuh known_hosts milik pengguna.
         original = t.ssh_command
-        t.ssh_command = lambda: ["ssh", "-F", "none", "-o", f"UserKnownHostsFile={TMP.name}/known",
+        t.ssh_command = lambda: ["ssh", "-F", "none", "-o", f"UserKnownHostsFile={Path(TMP.name).as_posix()}/known",
                                  *original()[1:]]
         t.start()
         self.addCleanup(t.stop)
@@ -134,8 +152,23 @@ class Tunnels(unittest.TestCase):
             with self.assertRaises(SekatError):
                 self.go(p, "salah")
 
+    @unittest.skipUnless(importlib.util.find_spec("asyncssh"), "butuh asyncssh")
+    def test_ssh_password(self):
+        p = Profile(kind="ssh", host="127.0.0.1", port=self.ports["pyssh"], user="u",
+                    key=TMP.name + "/tidak-ada")
+        if WINDOWS:  # askpass asli dari paket, membaca sandi terenkripsi
+            from sekat import secrets
+            secrets.put(p.id, "uji", "s4ndi b")
+        else:
+            stub = Path(TMP.name) / "askpass"
+            stub.write_text("#!/bin/sh\necho 's4ndi b'\n")
+            stub.chmod(0o700)
+            os.environ["SEKAT_ASKPASS"] = str(stub)
+            self.addCleanup(os.environ.pop, "SEKAT_ASKPASS")
+        self.assertEqual(self.go(p, "s4ndi b"), ("1.2.3.4", "ID"))
+
     def test_ssh(self):
-        p = Profile(kind="ssh", host="127.0.0.1", port=self.ports["ssh"],
+        p = Profile(kind="ssh", host="127.0.0.1", port=self.ports["pyssh" if WINDOWS else "ssh"],
                     user=getpass.getuser(), key=TMP.name + "/client")
         self.assertEqual(self.go(p), ("1.2.3.4", "ID"))
         p.key = TMP.name + "/host"
@@ -153,7 +186,7 @@ class Tunnels(unittest.TestCase):
         s.start()
         self.addCleanup(s.stop)
         s.verify()
-        s.browser = subprocess.Popen(["sleep", "60"])
+        s.browser = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
         s.state, port = "open", s.tunnel.port
         s.tunnel.proc.kill()
         s.tunnel.proc.wait()

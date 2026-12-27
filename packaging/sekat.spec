@@ -47,8 +47,9 @@ unzip -q -o %{SOURCE1} xray -d bin
 
 %install
 app=%{buildroot}%{_prefix}/lib/sekat
-install -d $app/bin $app/sekat %{buildroot}%{_bindir}
+install -d $app/bin $app/sekat/platform %{buildroot}%{_bindir}
 install -pm 0644 sekat/*.py $app/sekat/
+install -pm 0644 sekat/platform/*.py $app/sekat/platform/
 install -pm 0755 bin/sekat bin/sekat-askpass bin/xray $app/bin/
 ln -s ../lib/sekat/bin/sekat %{buildroot}%{_bindir}/sekat
 install -Dpm 0644 data/icons/hicolor/scalable/apps/local.sekat.Sekat.svg \

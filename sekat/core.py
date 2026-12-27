@@ -4,19 +4,21 @@ import json
 import os
 import re
 import shutil
-import signal
 import socket
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parent.parent
-HOME = Path.home()
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "sekat"
-DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "sekat"
-RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or DATA / "run") / "sekat"
+from .errors import SekatError
+from .platform import (ASKPASS, BROWSERS, CONFIG, CURL_OPTIONS, DATA, RUNTIME, XRAY,
+                       ask_browser_to_close, find_browser, profile_in_use, spawn)
+
+# Di paket Windows, berkas pendamping berada di folder yang ditentukan PyInstaller.
+ROOT = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parent.parent)
+ASKPASS_PATH = (Path(sys.executable).parent if getattr(sys, "frozen", False) else ROOT / "bin") / ASKPASS
 # Mengembalikan IP dan negara yang dilihat internet; dipakai untuk membuktikan jalur hidup.
 CHECK_URL = os.environ.get("SEKAT_CHECK_URL", "https://www.cloudflare.com/cdn-cgi/trace")
 
@@ -28,15 +30,6 @@ KIND_LABELS = {
     "socks": "Proxy SOCKS5",
     "http": "Proxy HTTP",
 }
-BROWSERS = {
-    "chrome": ("Google Chrome", ["/opt/google/chrome/chrome", "google-chrome-stable"]),
-    "brave": ("Brave", ["/opt/brave.com/brave/brave", "brave-browser"]),
-    "chromium": ("Chromium", ["chromium", "chromium-browser"]),
-}
-
-
-class SekatError(Exception):
-    """Kesalahan yang pesannya aman dan jelas untuk ditampilkan."""
 
 
 @dataclasses.dataclass
@@ -84,7 +77,7 @@ class Store:
         self.profiles = []
         if self.path.exists():
             known = {f.name for f in dataclasses.fields(Profile)}
-            for raw in json.loads(self.path.read_text()):
+            for raw in json.loads(self.path.read_text(encoding="utf-8")):
                 profile = Profile(**{k: v for k, v in raw.items() if k in known})
                 # ID menjadi nama folder, jadi bentuknya harus pasti.
                 if re.fullmatch(r"[0-9a-f]{12}", profile.id) and profile.kind in KINDS:
@@ -93,7 +86,7 @@ class Store:
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         tmp = self.path.with_suffix(".tmp")
-        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
             json.dump([dataclasses.asdict(p) for p in self.profiles], f, indent=2, ensure_ascii=False)
         os.replace(tmp, self.path)
 
@@ -216,12 +209,6 @@ def xray_config(profile, secret, port):
 
 # ---------- proses ----------
 
-def tied(cmd):
-    """Matikan proses anak kalau Sekat mati. Harus dipanggil dari thread utama."""
-    setpriv = shutil.which("setpriv")
-    return [setpriv, "--pdeathsig", "TERM", *cmd] if setpriv else cmd
-
-
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -239,7 +226,7 @@ def stop_process(proc, wait=5):
 
 
 def xray_path():
-    for candidate in (ROOT / "bin/xray", shutil.which("xray")):
+    for candidate in (ROOT / "bin" / XRAY, shutil.which("xray")):
         if candidate and os.access(candidate, os.X_OK):
             return str(candidate)
     raise SekatError("Mesin Xray tidak ditemukan di folder bin.")
@@ -277,21 +264,21 @@ class Tunnel:
         if self.profile.kind == "ssh":
             cmd = self.ssh_command()
             if self.secret:
-                env |= {"SSH_ASKPASS": str(ROOT / "bin/sekat-askpass"),
+                env |= {"SSH_ASKPASS": os.environ.get("SEKAT_ASKPASS") or str(ASKPASS_PATH),
                         "SSH_ASKPASS_REQUIRE": "force", "SEKAT_ASKPASS_ID": self.profile.id}
         else:
             # Konfigurasi (berisi sandi) lewat stdin, tidak pernah ditulis ke disk.
             cmd = [xray_path(), "run", "-c", "stdin:"]
             feed = json.dumps(xray_config(self.profile, self.secret, self.port)).encode()
         with open(self.log, "wb") as log:
-            self.proc = subprocess.Popen(
-                tied(cmd), stdin=subprocess.PIPE if feed else subprocess.DEVNULL,
-                stdout=log, stderr=log, env=env, start_new_session=True)
+            self.proc = spawn(
+                cmd, stdin=subprocess.PIPE if feed else subprocess.DEVNULL,
+                stdout=log, stderr=log, env=env)
         if feed:
             try:
                 self.proc.stdin.write(feed)
                 self.proc.stdin.close()
-            except BrokenPipeError:
+            except OSError:
                 pass
 
     def alive(self):
@@ -315,7 +302,7 @@ class Tunnel:
 
     def explain(self):
         try:
-            text = self.log.read_text(errors="replace")
+            text = self.log.read_text(encoding="utf-8", errors="replace")
         except OSError:
             text = ""
         known = [
@@ -337,15 +324,19 @@ class Tunnel:
 
     def stop(self):
         stop_process(self.proc)
-        self.log.unlink(missing_ok=True)
+        try:
+            self.log.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def check_internet(port=None, explain=None):
-    cmd = ["curl", "-q", "-sS", "--max-time", "20"]
+    cmd = ["curl", "-q", "-sS", "--max-time", "20", *CURL_OPTIONS]
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     if port:
         cmd += ["--proxy", f"socks5h://127.0.0.1:{port}"]
-    r = subprocess.run([*cmd, CHECK_URL], capture_output=True, text=True, env=env)
+    r = subprocess.run([*cmd, CHECK_URL], capture_output=True, text=True, env=env,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode:
         raise SekatError(explain() if explain else "Internet tidak terjangkau.")
     info = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
@@ -353,24 +344,8 @@ def check_internet(port=None, explain=None):
 
 
 def installed_browsers():
-    found = {}
-    for key, (label, paths) in BROWSERS.items():
-        for path in paths:
-            real = shutil.which(path)
-            if real:
-                found[key] = (label, real)
-                break
-    return found
-
-
-def browser_pid(profile):
-    """PID peramban yang masih memakai folder profil ini, kalau ada."""
-    try:
-        pid = int(os.readlink(profile.dir / "SingletonLock").rsplit("-", 1)[1])
-        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
-    except (OSError, ValueError, IndexError):
-        return None
-    return pid if str(profile.dir).encode() in cmdline else None
+    found = {key: (label, find_browser(key)) for key, (label, _) in BROWSERS.items()}
+    return {key: value for key, value in found.items() if value[1]}
 
 
 def browser_command(profile, port=None):
@@ -394,12 +369,12 @@ def browser_command(profile, port=None):
 
 def launch_browser(profile, port=None):
     """Panggil dari thread utama."""
-    if browser_pid(profile):
+    if profile_in_use(profile.dir):
         raise SekatError("Peramban profil ini masih terbuka. Tutup jendelanya dulu.")
     cmd = browser_command(profile, port)
     profile.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return subprocess.Popen(tied(cmd), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True)
+    return spawn(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                 stderr=subprocess.DEVNULL)
 
 
 class Session:
@@ -416,7 +391,7 @@ class Session:
         self.started = 0
 
     def start(self):
-        if browser_pid(self.profile):
+        if profile_in_use(self.profile.dir):
             raise SekatError("Peramban profil ini masih terbuka. Tutup jendelanya dulu.")
         if self.tunnel:
             self.tunnel.start()
@@ -464,7 +439,10 @@ class Session:
         self.stopped = True
         self.state = "closed"
         if self.browser and self.browser.poll() is None:
-            self.browser.send_signal(signal.SIGTERM)
-            stop_process(self.browser, 8)
+            ask_browser_to_close(self.browser)
+            try:
+                self.browser.wait(8)
+            except subprocess.TimeoutExpired:
+                stop_process(self.browser)
         if self.tunnel:
             self.tunnel.stop()

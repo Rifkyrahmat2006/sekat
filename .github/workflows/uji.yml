@@ -1,0 +1,113 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bangun:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-pyinstaller mingw-w64-ucrt-x86_64-imagemagick
+            mingw-w64-ucrt-x86_64-librsvg
+      - name: Bungkus aplikasi
+        run: |
+          set -e
+          packaging/ambil-xray.sh windows
+          mkdir -p build
+          for s in 16 32 48 256; do
+            rsvg-convert -w $s -h $s data/icons/hicolor/scalable/apps/local.sekat.Sekat.svg -o build/$s.png
+          done
+          magick build/16.png build/32.png build/48.png build/256.png build/sekat.ico
+          pyinstaller --noconfirm --log-level WARN packaging/windows/sekat.spec
+          du -sh dist/Sekat
+      - name: Uji tampilan
+        run: |
+          mkdir -p gambar
+          SHOT=$(cygpath -w "$PWD/gambar") timeout 90 python tests/test_ui.py
+      - name: Buat pemasang
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path sekat/__init__.py -Pattern '"(.*)"').Matches.Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersi=$v" packaging\windows\sekat.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pemasang
+          path: dist/*.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gambar-tampilan
+          path: gambar
+
+  uji:
+    # Mesin baru tanpa MSYS2 di PATH, supaya komponen yang kurang ketahuan.
+    needs: bangun
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: [pemasang, sambungan, chrome, brave]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pemasang
+          path: unduhan
+      - name: Pasang Sekat
+        run: |
+          $s = Get-Item unduhan\*.exe
+          $p = Start-Process $s.FullName "/VERYSILENT","/SUPPRESSMSGBOXES","/LOG=$PWD\pasang.log" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content pasang.log -Tail 30; exit 1 }
+          $app = "$env:LOCALAPPDATA\Programs\Sekat"
+          Copy-Item "$app\_internal\bin\xray.exe" bin\
+          "SEKAT_ASKPASS=$app\sekat-askpass.exe" >> $env:GITHUB_ENV
+          mkdir gambar | Out-Null
+      - name: Buka, lalu copot
+        if: matrix.bagian == 'pemasang'
+        run: ./tests/uji-pemasang.ps1
+      - name: Uji sambungan
+        if: matrix.bagian == 'sambungan'
+        run: |
+          pip install -q asyncssh
+          python tests/test_core.py -v
+      - name: Pasang Brave
+        if: matrix.bagian == 'brave'
+        run: choco install brave -y --no-progress --limit-output
+      - name: Uji kebocoran
+        if: matrix.bagian == 'chrome' || matrix.bagian == 'brave'
+        run: python tests/test_leak.py ${{ matrix.bagian }}
+      - name: Uji dimatikan paksa
+        if: (matrix.bagian == 'chrome' || matrix.bagian == 'brave') && !cancelled()
+        run: python tests/test_kill.py ${{ matrix.bagian }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gambar-${{ matrix.bagian }}
+          path: gambar
