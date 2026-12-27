@@ -50,6 +50,8 @@ Untuk mencopot: `sudo dnf remove sekat`. Data profil Anda tidak ikut terhapus.
 
 ### Windows 11 (x64)
 
+> Pemasang Windows sudah lolos uji otomatis, tetapi **belum dirilis**. Berkasnya akan muncul di Releases setelah diuji di PC Windows 11.
+
 1. Unduh `sekat-0.2.0-windows-x64-setup.exe` dari halaman [Releases](../../releases).
 2. Jalankan. Tidak perlu hak administrator.
 
