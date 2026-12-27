@@ -22,6 +22,7 @@ BuildRequires:  python3
 BuildRequires:  unzip
 
 Requires:       curl
+Requires:       gobject-introspection
 Requires:       gtk4
 Requires:       hicolor-icon-theme
 Requires:       libadwaita >= 1.6
