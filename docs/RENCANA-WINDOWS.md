@@ -7,7 +7,7 @@ Versi 2 — 2026-12-28 — Status: **Disetujui 2026-12-28** (versi 1), perubahan
 - Mesin uji adalah Windows Server 2025 di GitHub Actions. Alasan: RAM laptop tidak cukup untuk mesin virtual. Uji di Windows 11 sungguhan tetap diperlukan untuk syarat selesai 1.
 - Seluruh Sekat dimasukkan ke satu Job Object, bukan tiap proses satu per satu. Alasan: tidak ada celah saat peramban baru dibuka.
 
-**Kemajuan 2026-12-28:** tahap 1 sampai 4 lolos di Windows Server 2025. Syarat selesai 2 dan 3 terpenuhi. Syarat 1 menunggu uji di Windows 11. Syarat 4 baru diuji untuk penyimpanan sandi, belum dengan pencarian di seluruh folder. Tahap 5 menunggu keputusan di bawah.
+**Kemajuan 2026-12-28:** tahap 1 sampai 4 lolos di Windows Server 2025. Syarat selesai 2 dan 3 terpenuhi. Syarat 1 menunggu uji di Windows 11. Syarat 4 baru diuji untuk penyimpanan sandi, belum dengan pencarian di seluruh folder. Tahap 5: pemilik proyek memutuskan rilis tanpa tanda tangan digital, dan pemasang terbit di rilis 0.2.0.
 
 **Masalah:** Sekat 0.1.0 hanya tersedia untuk Fedora, sehingga pengguna Windows tidak bisa memakainya. Tampilan, brankas sandi, dan pengelolaan prosesnya memakai komponen Linux (sumber: kode di `sekat/`).
 
@@ -70,8 +70,7 @@ flowchart LR
 - Peramban melepaskan diri dari proses Sekat. Tanda: status "Tutup" padahal jendela masih terbuka. Tindakan: lacak lewat Job Object, bukan satu PID.
 
 **Keputusan yang diperlukan:**
-- Sertifikat: beli atau rilis tanpa tanda tangan. Memutuskan: pemilik proyek. Menahan: tahap 5.
-- Uji akhir di PC Windows 11: siapa dan kapan. Memutuskan: pemilik proyek. Menahan: tahap 5.
+- Uji akhir di PC Windows 11: siapa dan kapan. Memutuskan: pemilik proyek.
 
 **Penanggung jawab:** semua bagian belum ditentukan.
 
