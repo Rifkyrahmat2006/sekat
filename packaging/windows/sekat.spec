@@ -5,13 +5,13 @@ root = os.path.abspath(os.path.join(SPECPATH, "..", ".."))
 hooks = {"gi": {"icons": ["Adwaita", "hicolor"], "themes": ["Adwaita"], "languages": ["id", "en_GB"],
                 "module-versions": {"Gtk": "4.0", "Gdk": "4.0"}}}
 app = Analysis(
-    [os.path.join(root, "packaging", "windows", "sekat.py")], pathex=[root], hooksconfig=hooks,
+    [os.path.join(root, "packaging", "windows", "buka_app.py")], pathex=[root], hooksconfig=hooks,
     datas=[(os.path.join(root, "data"), "data"), (os.path.join(root, "licenses"), "licenses"),
            (os.path.join(root, "LICENSE"), ".")],
     # Sebagai data, supaya PyInstaller tidak mengubah isinya.
     binaries=[])
 app.datas += [("bin/xray.exe", os.path.join(root, "bin", "xray.exe"), "DATA")]
-askpass = Analysis([os.path.join(root, "packaging", "windows", "sekat-askpass.py")], pathex=[root])
+askpass = Analysis([os.path.join(root, "packaging", "windows", "buka_askpass.py")], pathex=[root])
 icon = os.path.join(root, "build", "sekat.ico")
 app_exe = EXE(PYZ(app.pure), app.scripts, exclude_binaries=True, name="sekat", console=False,
               icon=icon, upx=False)

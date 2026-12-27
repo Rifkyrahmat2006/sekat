@@ -1,6 +1,11 @@
 # Scope: Sekat untuk Windows
 
-Versi 1 — 2026-12-28 — Status: **Disetujui 2026-12-28**
+Versi 2 — 2026-12-28 — Status: **Disetujui 2026-12-28** (versi 1), perubahan teknis di bawah
+
+**Perubahan dari versi 1:**
+- Sandi memakai enkripsi DPAPI langsung, bukan Credential Manager. Alasan: tautan VLESS REALITY dengan kunci pascakuantum bisa melebihi batas ukuran Credential Manager.
+- Mesin uji adalah Windows Server 2025 di GitHub Actions. Alasan: RAM laptop tidak cukup untuk mesin virtual. Uji di Windows 11 sungguhan tetap diperlukan untuk syarat selesai 1.
+- Seluruh Sekat dimasukkan ke satu Job Object, bukan tiap proses satu per satu. Alasan: tidak ada celah saat peramban baru dibuka.
 
 **Masalah:** Sekat 0.1.0 hanya tersedia untuk Fedora, sehingga pengguna Windows tidak bisa memakainya. Tampilan, brankas sandi, dan pengelolaan prosesnya memakai komponen Linux (sumber: kode di `sekat/`).
 
@@ -31,12 +36,12 @@ Versi 1 — 2026-12-28 — Status: **Disetujui 2026-12-28**
 | Bagian | Linux sekarang | Usulan Windows |
 |---|---|---|
 | Tampilan | GTK 4 dan libadwaita | Sama, lewat MSYS2 UCRT64, dibungkus PyInstaller |
-| Brankas sandi | libsecret | Windows Credential Manager lewat `keyring` |
+| Brankas sandi | libsecret | DPAPI, file terenkripsi di `%LOCALAPPDATA%\Sekat\secrets` |
 | Mesin VLESS dan proxy | `xray` | `xray.exe` resmi dengan versi dan sidik jari terkunci |
 | SSH | OpenSSH dan `sekat-askpass` | `ssh.exe` bawaan Windows dan `sekat-askpass.exe` |
 | Proses ikut mati | `setpriv --pdeathsig` | Job Object, `KILL_ON_JOB_CLOSE` |
 | Tutup peramban | sinyal `SIGTERM` | Pesan tutup jendela, lalu paksa bila perlu |
-| Profil sedang dipakai | `SingletonLock` | Diteliti di tahap 2 |
+| Profil sedang dipakai | `SingletonLock` | `lockfile` yang dikunci peramban |
 | Lokasi peramban | daftar path Linux | Registry `App Paths` dan folder Program Files |
 | Folder data | XDG | `%APPDATA%\Sekat` dan `%LOCALAPPDATA%\Sekat` |
 | Pemasang | RPM | Inno Setup |
@@ -59,17 +64,15 @@ flowchart LR
 **Risiko:**
 - Bungkusan GTK rusak atau terlalu besar. Tanda: jendela tidak terbuka di Windows bersih. Tindakan: pindah ke PySide6, `core.py` tetap dipakai.
 - `ssh.exe` tidak mau mengambil sandi dari Sekat. Tanda: SSH bersandi diam atau meminta terminal. Tindakan: sertakan OpenSSH lain, atau rilis awal dengan kunci saja.
-- Tautan VLESS terlalu panjang untuk Credential Manager. Tanda: penyimpanan gagal pada tautan panjang. Tindakan: enkripsi dengan DPAPI ke file.
 - Windows memperingatkan aplikasi tidak dikenal. Tanda: layar SmartScreen saat memasang. Tindakan: beli sertifikat penanda tangan.
 - Peramban melepaskan diri dari proses Sekat. Tanda: status "Tutup" padahal jendela masih terbuka. Tindakan: lacak lewat Job Object, bukan satu PID.
 
 **Keputusan yang diperlukan:**
-- Tampilan: GTK (satu tampilan, usulan) atau PySide6 (ditulis ulang). Memutuskan: pemilik proyek. Menahan: tahap 1.
 - Sertifikat: beli atau rilis tanpa tanda tangan. Memutuskan: pemilik proyek. Menahan: tahap 5.
-- Mesin uji: PC Windows atau mesin virtual. Memutuskan: pemilik proyek. Menahan: tahap 1.
+- Uji akhir di PC Windows 11: siapa dan kapan. Memutuskan: pemilik proyek. Menahan: tahap 5.
 
 **Penanggung jawab:** semua bagian belum ditentukan.
 
 **Asumsi, belum diuji di Windows:** pilihan peramban di Windows menerima opsi WebRTC yang sama; paket libadwaita di MSYS2 cukup baru (1.6+); target pertama hanya Windows 11 x64.
 
-**Rujukan:** [PyGObject di Windows](https://pygobject.gnome.org/getting_started.html), [penyebaran aplikasi PyGObject](https://pygobject.gnome.org/guide/deploy.html), [keyring](https://github.com/jaraco/keyring), [Job Object](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createjobobjecta), [laporan askpass OpenSSH di Windows](https://gitlab.com/tortoisegit/tortoisegit/-/issues/3996).
+**Rujukan:** [PyGObject di Windows](https://pygobject.gnome.org/getting_started.html), [penyebaran aplikasi PyGObject](https://pygobject.gnome.org/guide/deploy.html), [Job Object](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createjobobjecta), [laporan askpass OpenSSH di Windows](https://gitlab.com/tortoisegit/tortoisegit/-/issues/3996).
