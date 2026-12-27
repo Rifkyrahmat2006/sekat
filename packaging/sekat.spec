@@ -69,6 +69,9 @@ cmp bin/xray %{buildroot}%{_prefix}/lib/sekat/bin/xray
 %{_datadir}/icons/hicolor/scalable/apps/local.sekat.Sekat.svg
 
 %changelog
+* Mon Dec 28 2026 Rifkyrahmat2006 - 0.2.0-1
+- Kode sistem dipisah agar Windows didukung
+
 * Mon Dec 28 2026 Rifkyrahmat2006 - 0.1.1-1
 - Lisensi menjadi MIT
 

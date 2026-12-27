@@ -2,6 +2,13 @@
 
 Penomoran mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [0.2.0] - 2026-12-28
+
+### Ditambahkan
+- Versi Windows x64 dengan pemasang, tanpa hak administrator.
+- Sandi di Windows dienkripsi dengan DPAPI untuk akun Windows Anda.
+- Uji otomatis di Windows: sambungan, kebocoran, mati paksa, tampilan, dan pemasang.
+
 ## [0.1.1] - 2026-12-28
 
 ### Diubah

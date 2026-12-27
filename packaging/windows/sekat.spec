@@ -1,5 +1,6 @@
 # PyInstaller, dijalankan di MSYS2 UCRT64: pyinstaller packaging/windows/sekat.spec
 import os
+import sys
 
 root = os.path.abspath(os.path.join(SPECPATH, "..", ".."))
 hooks = {"gi": {"icons": ["Adwaita", "hicolor"], "themes": ["Adwaita"], "languages": ["id", "en_GB"],
@@ -7,7 +8,9 @@ hooks = {"gi": {"icons": ["Adwaita", "hicolor"], "themes": ["Adwaita"], "languag
 app = Analysis(
     [os.path.join(root, "packaging", "windows", "buka_app.py")], pathex=[root], hooksconfig=hooks,
     datas=[(os.path.join(root, "data"), "data"), (os.path.join(root, "licenses"), "licenses"),
-           (os.path.join(root, "LICENSE"), ".")],
+           (os.path.join(root, "LICENSE"), "."),
+           # Teks lisensi GTK dan pustaka lain yang ikut dibungkus.
+           (os.path.join(sys.prefix, "share", "licenses"), "licenses/msys2")],
     # Sebagai data, supaya PyInstaller tidak mengubah isinya.
     binaries=[])
 app.datas += [("bin/xray.exe", os.path.join(root, "bin", "xray.exe"), "DATA")]
